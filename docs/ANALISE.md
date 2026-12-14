@@ -15,7 +15,7 @@
 | Parte | Responsável | Arquivos |
 |---|---|---|
 | Base de conhecimento (R1–R5), validação e benchmark | José Henrique da Cruz Costa | `sudoku/kb.py`, `sudoku/benchmark.py`, `data/benchmark.csv` |
-| LTN: regras R2–R4 e função de perda | Livia Karolina Gomes Do Nascimento | `sudoku/ltn_solver.py` |
+| LTN: correção da biblioteca (LTNtorch), regras R2–R4 e função de perda | Livia Karolina Gomes Do Nascimento | `sudoku/ltn_solver.py` |
 | LTN: treino, extração da solução e parâmetros | João Pedro do Nascimento Seixas | `sudoku/ltn_solver.py` |
 | LBM: energia, simulated annealing e geração | Antony Wesley Pimentel Oliveira | `sudoku/lbm_solver.py` |
 | MaxSAT: laço de reparo e 3 heurísticas | Kauã de Souza Viana | `sudoku/maxsat_repair.py` |
@@ -114,6 +114,63 @@ vem de uma grade diferente. A geração usa semente fixa (42) e é
 reproduzível (`python -m sudoku.benchmark --gerar`). Uma limitação: o
 número de pistas é um critério simples, e dois tabuleiros com o mesmo
 número de pistas podem exigir raciocínios de dificuldade diferente.
+
+### 2.0.1 LTN: correção da biblioteca, regras R2–R4 e função de perda — por Livia Karolina Gomes Do Nascimento
+
+**Correção da biblioteca.** O código do template não executava. O
+`requirements.txt` pedia o pacote `ltn>=2.0`, que é a versão do LTN para
+TensorFlow, enquanto todo o projeto usa PyTorch. Além disso, o código chamava
+funções que não existem em nenhuma versão do LTN, como `ltn.Exists(k, tensor)`,
+`ltn.eq(k1, k2)` e `ltn.SatAgg(...)` usadas como funções simples. Por isso nem a
+regra R1 fornecida pelo professor rodava. Trocamos a dependência para o
+**LTNtorch** (a versão em PyTorch citada no enunciado) e reescrevemos o código na
+API dele: as variáveis `r, c, k, k1, k2, ...` viraram `ltn.Variable` sobre o
+domínio {0,1,2,3}, o grau de verdade x[r,c,k] virou um `ltn.Predicate` que
+devolve sigmoid(x_tensor[r,c,k]), e os conectivos e quantificadores passaram a
+ser objetos configurados com um operador fuzzy: negação padrão (1 − a), E
+produto (a·b), implicação de Reichenbach (1 − a + a·b), ∀ com média-p do erro
+(p = 2) e SatAgg com o mesmo agregador. O `ltn.eq`, que não existe, foi
+substituído por um predicado `Eq` que vale 1 quando os dois índices são iguais e
+0 caso contrário.
+
+**Correção do quantificador ∃.** Ao testar o R1 já na biblioteca correta, uma
+solução válida obtinha satisfação de apenas 0,50. A causa era o ∃ padrão do
+LTNtorch (média-p com p = 2): numa célula correta os graus de verdade são
+(1, 0, 0, 0), e a média-p disso é √(1/4) = 0,5. Ou seja, o operador tratava uma
+célula certa como "meio verdadeira". Como "existe k tal que x[r,c,k]" é
+exatamente a cláusula x₁ ∨ x₂ ∨ x₃ ∨ x₄, implementamos um agregador próprio, o
+OU probabilístico, 1 − ∏(1 − xᵢ), que vale 1 se algum xᵢ = 1 e 0 se todos são 0.
+Com ele, uma solução válida passou a ter satisfação 0,999.
+
+**Regras R2–R4.** Seguem o mesmo padrão do R1, trocando a dimensão sobre a qual
+se aplica o "exatamente um":
+
+- **R2 (linha):** ∀r,k [ ∃c x(r,c,k) ∧ ∀c₁,c₂ (c₁ ≠ c₂ → ¬(x(r,c₁,k) ∧ x(r,c₂,k))) ]
+- **R3 (coluna):** igual, trocando linha por coluna: ∀c,k, com ∃r e pares (r₁, r₂).
+- **R4 (bloco):** usa o tensor reorganizado de (4,4,4) para (4,2,2,4), em que o
+  primeiro eixo é o bloco e (dr, dc) é a posição dentro dele. Uma célula do bloco
+  é um par (dr, dc), então "células diferentes" é ¬(dr₁ = dr₂ ∧ dc₁ = dc₂).
+
+**Função de perda.** L = (1 − SatAgg(R1, R2, R3, R4)) + λ · L_pistas, em que
+L_pistas soma (1 − x[r,c,k*])² para cada pista k* do tabuleiro (R5), e λ (padrão
+10) controla o peso das pistas em relação às regras. Também deixamos a função
+`rules_satisfaction`, que devolve o grau de cada regra separadamente, para
+mostrar no trace e responder quais regras o LTN viola (seção 3.1).
+
+**Validação.** Testamos as regras nas soluções dos 30 tabuleiros do benchmark e
+em soluções estragadas de propósito:
+
+| Situação | R1 | R2 | R3 | R4 |
+|---|---|---|---|---|
+| Solução correta (menor valor nos 30 tabuleiros) | 0,999 | 0,999 | 0,999 | 0,999 |
+| Dois números trocados na mesma linha (e no mesmo bloco) | 0,999 | 0,999 | 0,626 | 0,999 |
+| Dois números trocados na mesma coluna | 0,999 | 0,626 | 0,999 | 0,626 |
+| Uma célula com dois números | 0,912 | 0,912 | 0,912 | 0,912 |
+| Uma célula vazia | 0,750 | 0,750 | 0,750 | 0,750 |
+
+Cada erro derruba exatamente as regras que ele quebra, e a perda na solução
+correta é 0,001. Ou seja, a resposta certa é o mínimo da perda, que é o que o
+treino por gradiente procura.
 
 ### 2.1 Tabuleiros fáceis (10) — por Nelson Junior Rocha dos Santos
 
@@ -228,8 +285,21 @@ semente** e comparados par a par.
 
 11. **Limitações de cada abordagem.** — cada responsável escreve sobre a sua parte
 
-    > **[A PREENCHER]** LTN (Livia e João Pedro), LBM (Antony), MaxSAT
-    > (Kauã). A limitação da base e do benchmark está no fim da seção 2.0.
+    **LTN (parte das regras e da perda — Livia):** a lógica fuzzy é uma
+    relaxação da lógica clássica, então um grau de satisfação alto não garante
+    uma solução correta: o tabuleiro final vem do argmax de cada célula, e pode
+    violar uma regra mesmo com SatAgg perto de 1. O ∀ com média-p do erro tira
+    uma média sobre os 16 grupos de cada regra, então um único grupo errado pesa
+    pouco (trocar duas células baixa a regra só para 0,626), o que deixa o sinal
+    de erro fraco no fim do treino. O ∃ por OU probabilístico é tolerante com
+    valores intermediários (quatro graus de 0,5 já dão 0,94), e quem segura a
+    solução é a parte "no máximo um". Por fim, o resultado depende de escolhas
+    que não vêm da lógica: os operadores fuzzy, o peso λ das pistas e a
+    inicialização. Por isso o LTN pode parar num mínimo local, e é nesse caso
+    que o MaxSAT entra.
+
+    > **[A PREENCHER]** LTN (João Pedro: treino e extração), LBM (Antony),
+    > MaxSAT (Kauã). A limitação da base e do benchmark está no fim da seção 2.0.
 
 ---
 
