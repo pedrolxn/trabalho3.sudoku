@@ -12,10 +12,11 @@ um operador fuzzy, variáveis são ``ltn.Variable`` e o predicado x é um
 ``ltn.Predicate``. Os operadores estão definidos uma vez só, logo abaixo.
 """
 from __future__ import annotations
+import time
 import torch
 import ltn
 from typing import List
-from .kb import N
+from .kb import N, build_kb
 
 
 # ---------------------------------------------------------------------------
@@ -195,14 +196,115 @@ def ltn_loss(model, board, lambda_prefilled=10.0, v=None):
     return (1.0 - sat) + lambda_prefilled * prefilled_loss(model.x_tensor, board)
 
 
-def solve(board, max_iter=2000, lr=1e-2, lambda_prefilled=10.0, seed=0) -> dict:
-    """Loop de treino com Adam. Retorna dict com 'board', 'sat', 'iters',
-    'converged', 'trace' (TODO)."""
-    # TODO
-    raise NotImplementedError
+def _count_violations(board, clauses) -> int:
+    """Quantas cláusulas da KB o tabuleiro completo viola (checagem simbólica).
+
+    Cada literal é (r, c, k, sinal) com r, c, k de 1 a 4; o literal é
+    verdadeiro quando (board[r-1][c-1] == k) coincide com o sinal.
+    Não usa a resposta certa: só confere as regras R1–R5.
+    """
+    viol = 0
+    for clause in clauses:
+        if not any((board[r - 1][c - 1] == k) == (sign == +1)
+                   for (r, c, k, sign) in clause):
+            viol += 1
+    return viol
+
+
+def _trace_point(model, board, v, it, loss, clauses) -> dict:
+    """Um ponto do trace: perda, satisfação da KB, R1–R4 e violações."""
+    with torch.no_grad():
+        rules = rules_satisfaction(model, v)
+        sat = SatAgg(rules["R1"], rules["R2"], rules["R3"], rules["R4"])
+    pred = extract_solution(model, board)
+    return {
+        "iter": it,
+        "loss": float(loss),
+        "sat": float(sat),
+        **{name: float(val) for name, val in rules.items()},
+        "n_viol": _count_violations(pred, clauses),
+        "board": pred,
+    }
+
+
+def solve(board, max_iter=1500, lr=0.05, lambda_prefilled=10.0, seed=0,
+          init_std=0.01, log_every=10) -> dict:
+    """Laço de treino com Adam (raciocínio por diferenciação).
+
+    Parâmetros (ajustados no benchmark de 30 tabuleiros, 3 sementes):
+      - max_iter=1500: teto; na prática converge em < 100 iterações.
+      - lr=0.05: com 0.01 leva ~3x mais iterações; 0.1 também funciona.
+      - lambda_prefilled=10: 1, 10 e 50 deram o mesmo resultado nos
+        tabuleiros com solução única.
+      - init_std=0.01: ruído inicial nos logits. Sem ruído, a semente não
+        muda nada (tudo começa em 0); com ruído alto (0.1 ou mais) o
+        treino cai em mínimos locais.
+      - log_every=10: de quanto em quanto tempo grava o trace e testa a
+        parada antecipada.
+
+    Parada antecipada: a cada ``log_every`` iterações o tabuleiro é extraído
+    e conferido contra a KB; com 0 violações o treino para (converged=True).
+
+    Retorna dict com:
+      'board'     tabuleiro 4x4 extraído (pistas preservadas)
+      'sat'       SatAgg(R1..R4) final, em [0, 1]
+      'rules'     dict R1..R4 finais (para a pergunta "quais regras viola")
+      'iters'     iterações executadas
+      'converged' True se o tabuleiro final não viola nenhuma cláusula
+      'n_viol'    cláusulas da KB violadas pelo tabuleiro final
+      'time'      segundos gastos
+      'trace'     lista de dicts {iter, loss, sat, R1..R4, n_viol, board}
+    """
+    t0 = time.perf_counter()
+    torch.manual_seed(seed)
+
+    model = LTNSudoku()
+    if init_std > 0:
+        with torch.no_grad():
+            model.x_tensor.normal_(0.0, init_std)
+
+    v = make_variables()                 # criado uma vez, fora do laço
+    clauses = build_kb(board)            # usado só para conferir (R1–R5)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+
+    trace = []
+    converged = False
+    it = 0
+    for it in range(1, max_iter + 1):
+        opt.zero_grad()
+        loss = ltn_loss(model, board, lambda_prefilled, v)
+        loss.backward()
+        opt.step()
+
+        if it % log_every == 0 or it == max_iter:
+            point = _trace_point(model, board, v, it, loss.item(), clauses)
+            trace.append(point)
+            if point["n_viol"] == 0:
+                converged = True
+                break
+
+    last = trace[-1]
+    return {
+        "board": last["board"],
+        "sat": last["sat"],
+        "rules": {k: last[k] for k in ("R1", "R2", "R3", "R4")},
+        "iters": it,
+        "converged": converged,
+        "n_viol": last["n_viol"],
+        "time": time.perf_counter() - t0,
+        "trace": trace,
+    }
 
 
 def extract_solution(model, board):
-    """argmax_k sigmoid(x_tensor[r,c,k]); preserva fixas (TODO)."""
-    # TODO
-    raise NotImplementedError
+    """Tabuleiro 4x4 a partir do modelo: argmax_k sigmoid(x_tensor[r,c,k]).
+
+    Como a sigmoid é crescente, o argmax dos logits é o mesmo das
+    probabilidades. Soma 1 porque k vai de 0..3 no tensor e de 1..4 no
+    tabuleiro. As pistas originais (board != 0) são sempre preservadas.
+    """
+    with torch.no_grad():
+        pred = (model.x_tensor.argmax(dim=-1) + 1).tolist()
+    return [[board[r][c] if board[r][c] != 0 else int(pred[r][c])
+             for c in range(N)]
+            for r in range(N)]
