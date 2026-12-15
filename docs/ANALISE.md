@@ -223,41 +223,153 @@ treino por gradiente procura.
 Para cada tabuleiro do benchmark, LTN e LBM foram executados **com a mesma
 semente** e comparados par a par.
 
+Os números desta seção foram gerados com `python -m sudoku.compara_ltn_lbm`,
+que roda `ltn_solver.solve` e `lbm_solver.solve` com os parâmetros padrão nos
+30 tabuleiros, com as sementes 0, 1 e 2 (90 pares), e grava tudo em
+`data/compara_ltn_lbm.csv`. Antes de medir, o script faz uma chamada de
+aquecimento descartada, porque a primeira chamada do PyTorch no processo leva
+cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
+
 1. **Solução idêntica?** Para cada tabuleiro, LTN e LBM chegaram ao *mesmo*
    tabuleiro final? Se não, quantas células diferem?
 
-   > **[A PREENCHER]** Tabela "tabuleiro × células diferentes" (30 linhas)
-   > e um comentário. Como todo tabuleiro tem solução única, se os dois
-   > resolveram, as soluções têm de ser iguais; diferenças só aparecem
-   > quando pelo menos um deles errou.
+   Sim, em todos. Tabela da semente 0 (as sementes 1 e 2 deram o mesmo
+   resultado: 0 células diferentes nos 90 pares):
+
+   | Tabuleiro | Dificuldade | LTN resolveu | LBM resolveu | Células diferentes |
+   |---|---|---|---|---|
+   | 0 | fácil | sim | sim | 0 |
+   | 1 | fácil | sim | sim | 0 |
+   | 2 | fácil | sim | sim | 0 |
+   | 3 | fácil | sim | sim | 0 |
+   | 4 | fácil | sim | sim | 0 |
+   | 5 | fácil | sim | sim | 0 |
+   | 6 | fácil | sim | sim | 0 |
+   | 7 | fácil | sim | sim | 0 |
+   | 8 | fácil | sim | sim | 0 |
+   | 9 | fácil | sim | sim | 0 |
+   | 10 | médio | sim | sim | 0 |
+   | 11 | médio | sim | sim | 0 |
+   | 12 | médio | sim | sim | 0 |
+   | 13 | médio | sim | sim | 0 |
+   | 14 | médio | sim | sim | 0 |
+   | 15 | médio | sim | sim | 0 |
+   | 16 | médio | sim | sim | 0 |
+   | 17 | médio | sim | sim | 0 |
+   | 18 | médio | sim | sim | 0 |
+   | 19 | médio | sim | sim | 0 |
+   | 20 | difícil | sim | sim | 0 |
+   | 21 | difícil | sim | sim | 0 |
+   | 22 | difícil | sim | sim | 0 |
+   | 23 | difícil | sim | sim | 0 |
+   | 24 | difícil | sim | sim | 0 |
+   | 25 | difícil | sim | sim | 0 |
+   | 26 | difícil | sim | sim | 0 |
+   | 27 | difícil | sim | sim | 0 |
+   | 28 | difícil | sim | sim | 0 |
+   | 29 | difícil | sim | sim | 0 |
+
+   Como todo tabuleiro do benchmark tem solução única, quando os dois
+   resolvem as soluções têm de ser iguais, e foi o que aconteceu: os dois
+   chegaram exatamente à solução conferida por `solutions` de
+   `sudoku/benchmark.py`. Diferenças só poderiam aparecer se pelo menos um
+   deles errasse, e nenhum errou no benchmark.
 
 2. **Qual chegou primeiro?** Em média, qual método convergiu em menos
    tempo? Isso muda com a dificuldade?
 
-   > **[A PREENCHER]** Tempo médio de cada método por dificuldade.
+   O LBM, na média e em todas as dificuldades. Tempo em segundos, média
+   das 3 sementes (mediana entre parênteses):
+
+   | Dificuldade | LTN | LBM | LBM mais rápido no par |
+   |---|---|---|---|
+   | fácil | 0,175 (0,125) | 0,012 (0,007) | 30 de 30 |
+   | médio | 0,286 (0,305) | 0,021 (0,013) | 30 de 30 |
+   | difícil | 0,401 (0,427) | 0,212 (0,057) | 23 de 30 |
+   | todas | 0,287 (0,304) | 0,082 (0,014) | 83 de 90 |
+
+   Sim, muda com a dificuldade, e de forma diferente nos dois. O tempo do
+   LTN cresce de modo regular (mais casas vazias, mais iterações até o
+   argmax ficar consistente). O do LBM fica quase parado nos fáceis e
+   médios e salta nos difíceis: nos 60 pares fáceis e médios o simulated
+   annealing achou a solução na primeira rodada, enquanto em 10 dos 30
+   pares difíceis a primeira rodada parou num mínimo local e o solver
+   recomeçou (8 vezes com 2 rodadas, 2 com 3). As execuções com uma rodada
+   levaram em média 0,02 s; as que precisaram recomeçar, 0,56 s. Por isso
+   no difícil a média do LBM (0,212 s) fica bem acima da mediana
+   (0,057 s), e o LTN ganhou em 7 dos 30 pares.
 
 3. **Estabilidade:** rodando 3 vezes com sementes diferentes, as soluções
    do LTN variam? E as do LBM?
 
-   > **[A PREENCHER]** Variância do tempo e das violações residuais de cada
-   > método nas 3 sementes.
+   As soluções não variam em nenhum dos dois: nos 30 tabuleiros, as 3
+   sementes deram o mesmo tabuleiro final, e as violações residuais foram
+   sempre 0 (variância 0 nos dois métodos). O que varia é o tempo:
+
+   | Método | Variância média do tempo entre sementes | Maior variância |
+   |---|---|---|
+   | LTN | 0,0017 s² | 0,0091 s² |
+   | LBM | 0,0182 s² | 0,1971 s² |
+
+   O LBM é mais rápido, mas cerca de 10 vezes mais variável. No LTN, a
+   semente só muda um ruído inicial pequeno nos logits (desvio 0,01), e o
+   gradiente leva quase sempre pelo mesmo caminho. No LBM, a semente decide
+   o estado inicial e todos os sorteios do simulated annealing, inclusive se
+   a primeira rodada chega à energia 0 ou se é preciso recomeçar; é aí que
+   aparecem as maiores diferenças de tempo, sempre em tabuleiros difíceis.
 
 4. **Qualidade:** quando ambos resolvem, as soluções são igualmente
    válidas? Quando um falha, o outro também falha no mesmo tabuleiro?
 
-   > **[A PREENCHER]** Matriz de concordância:
-   >
-   > | | LBM resolve | LBM falha |
-   > |---|---|---|
-   > | **LTN resolve** | | |
-   > | **LTN falha** | | |
+   Matriz de concordância nos 90 pares (30 tabuleiros × 3 sementes):
+
+   | | LBM resolve | LBM falha |
+   |---|---|---|
+   | **LTN resolve** | 90 | 0 |
+   | **LTN falha** | 0 | 0 |
+
+   Quando ambos resolvem, as soluções são igualmente válidas: 0 cláusulas
+   violadas e o mesmo tabuleiro (pergunta 1). No benchmark nenhum dos dois
+   falhou, então a segunda pergunta só pode ser respondida fora dele. Nos
+   dois tabuleiros sem solução do `data/sample_boards.csv` (linhas 3 e 5),
+   os dois falham sempre, e aí concordam. No tabuleiro vazio (10 sementes)
+   eles discordam: o LTN falhou em 4 e o LBM em nenhuma. Ou seja, as falhas
+   do LTN não são um subconjunto das do LBM nem o contrário; dependem do
+   tipo de tabuleiro.
 
 5. **Padrão de erro:** quando LTN falha, ele tende a violar quais regras
    (R1, R2, R3 ou R4)? E o LBM?
 
-   > **[A PREENCHER]** Violações por regra de cada método (usar
-   > `rule_labels` de `sudoku/kb.py`) e o que isso revela sobre cada
-   > mecanismo de raciocínio.
+   Como os dois resolvem todo o benchmark, usamos os casos em que falham.
+   Violações do tabuleiro final por regra (contadas com `rule_labels` de
+   `sudoku/kb.py`), somadas nas execuções que falharam:
+
+   | Caso | Método | Falhas | R1 | R2 | R3 | R4 | Total | Tempo médio |
+   |---|---|---|---|---|---|---|---|---|
+   | sem solução (linha 3), 3 sementes | LTN | 3 de 3 | 0 | 12 | 12 | 12 | 36 | 9,4 s |
+   | sem solução (linha 3), 3 sementes | LBM | 3 de 3 | 1 | 7 | 7 | 7 | 22 | 1,3 s |
+   | sem solução (linha 5), 3 sementes | LTN | 3 de 3 | 0 | 20 | 20 | 20 | 60 | 9,4 s |
+   | sem solução (linha 5), 3 sementes | LBM | 3 de 3 | 0 | 2 | 10 | 2 | 14 | 1,3 s |
+   | tabuleiro vazio, 10 sementes | LTN | 4 de 10 | 0 | 16 | 12 | 12 | 40 | 4,2 s |
+   | tabuleiro vazio, 10 sementes | LBM | 0 de 10 | 0 | 0 | 0 | 0 | 0 | 0,08 s |
+
+   O LTN nunca viola R1, e isso vem do próprio mecanismo: o tabuleiro sai do
+   argmax de cada casa, que sempre escolhe exatamente um número. O erro dele
+   aparece como números repetidos, e espalhado por igual entre linhas,
+   colunas e blocos (12/12/12 e 20/20/20). Isso combina com o raciocínio por
+   diferenciação: o LTN acha um meio-termo contínuo entre todas as regras ao
+   mesmo tempo, e o argmax transforma esse meio-termo em várias repetições.
+
+   O LBM erra menos (22 contra 36 e 14 contra 60) e às vezes concentra o erro
+   numa regra só (linha 5: 10 das 14 violações em R3, colunas). Isso combina
+   com o raciocínio por amostragem: a energia é λ vezes o número de cláusulas
+   violadas, então o simulated annealing procura diretamente a configuração
+   que quebra menos cláusulas, que é o objetivo do MaxSAT. Em troca, o LBM
+   pode violar R1 (uma casa ficou sem número na linha 3), porque os 64 bits
+   são independentes e nada além das cláusulas obriga cada casa a ter
+   exatamente um valor. Na prática, as falhas do LBM apontam para menos
+   cláusulas, o que dá ao laço de reparo do MaxSAT um ponto de partida mais
+   localizado.
 
 ### 3.2 Discussão geral
 
@@ -267,7 +379,36 @@ semente** e comparados par a par.
 
 7. **Quando LBM foi melhor? Por quê?** — por Antony Wesley Pimentel Oliveira
 
-   > **[A PREENCHER]**
+   O LBM foi melhor em três situações (números da seção 3.1):
+
+   - **Velocidade no benchmark.** Foi mais rápido em 83 dos 90 pares: cerca
+     de 15 vezes nos fáceis (0,012 s contra 0,175 s) e 14 nos médios
+     (0,021 s contra 0,286 s). Nos difíceis a vantagem cai na média (0,212 s contra
+     0,401 s), mas a mediana continua bem menor (0,057 s contra 0,427 s).
+   - **Tabuleiro vazio.** Resolveu as 10 sementes, contra 6 do LTN, em
+     0,08 s contra 4,2 s em média (e gera Sudokus diferentes, pergunta 10).
+   - **Tabuleiros sem solução.** Terminou com menos cláusulas violadas
+     (22 contra 36 e 14 contra 60, somando 3 sementes) e desistiu cerca de
+     7 vezes mais rápido (1,3 s contra 9,4 s).
+
+   O motivo principal é que o LBM trabalha direto no espaço discreto. A
+   energia é λ vezes o número de cláusulas violadas, então energia 0 já é
+   uma solução exata: não há relaxação fuzzy nem passo de extração por
+   argmax, e o solver para no mesmo passo em que encontra a solução. Cada
+   passo também é barato: inverter um bit só mexe nas 16 cláusulas de R1–R4
+   em que aquela variável aparece, enquanto cada passo do LTN recalcula os
+   quantificadores de todas as regras sobre o tensor inteiro. No tabuleiro
+   vazio, as 288 soluções são simétricas entre si e o gradiente do LTN pode
+   ficar dividido entre várias delas, parando num meio-termo; a aleatoriedade
+   do simulated annealing escolhe uma e segue. E, quando não há solução,
+   minimizar o número de cláusulas violadas é exatamente o objetivo do
+   MaxSAT, por isso o melhor estado do LBM fica mais perto de um ótimo do
+   MaxSAT do que o tabuleiro do LTN.
+
+   O LBM não foi melhor em previsibilidade: o tempo dele varia cerca de 10
+   vezes mais entre sementes, e nos tabuleiros difíceis o LTN ganhou em 7
+   dos 30 pares, justamente quando a primeira rodada do simulated annealing
+   parou num mínimo local e precisou recomeçar.
 
 8. **Qual heurística do MaxSAT teve melhor desempenho? Por quê?** — por Kauã de Souza Viana
 
@@ -335,8 +476,31 @@ semente** e comparados par a par.
     inicialização. Por isso o LTN pode parar num mínimo local, e é nesse caso
     que o MaxSAT entra.
 
-    > **[A PREENCHER]** LTN (João Pedro: treino e extração), LBM (Antony),
-    > MaxSAT (Kauã). A limitação da base e do benchmark está no fim da seção 2.0.
+    **LBM (Antony):** o resultado depende de parâmetros que não vêm da
+    lógica: λ, a temperatura inicial e final, o número de passos e de
+    rodadas. Só a razão τ/λ importa: com a temperatura do template
+    (τ de 5 a 0,05, λ = 10), mesmo com as pistas fixas, o LBM resolveu 20
+    dos 30 tabuleiros, porque esfriava rápido demais e congelava num mínimo
+    local; com τ de 10 a 0,5 passou a resolver os 30. A codificação também
+    cria barreiras: cada casa é um grupo de 4 bits, e trocar o número de uma
+    casa exige dois flips que passam por um estado com violações a mais. Por
+    isso a paisagem de energia tem muitos mínimos locais, e os tabuleiros
+    difíceis às vezes precisam de várias rodadas. Outra limitação está nas
+    pistas. Tratadas só como cláusulas R5 (uma cláusula de peso λ cada), o
+    LBM resolveu entre 4 e 16 dos 30 tabuleiros, conforme a temperatura
+    testada, com o mesmo orçamento de passos. O simulated annealing achava
+    um Sudoku válido que contradizia uma pista (energia λ) e ficava preso
+    ali, já que voltar para a grade certa exigia quebrar muitas cláusulas de
+    R1–R4. A solução foi fixar as pistas como evidência, amostrando
+    p(x_livres | pistas), mas com isso o LBM sozinho não consegue relaxar
+    uma pista errada; isso fica para o MaxSAT. Por fim, a busca é
+    estocástica: não há garantia de encontrar a solução, o tempo varia entre
+    sementes, e uma falha não prova que o tabuleiro é impossível (nos
+    tabuleiros sem solução ele só esgota o orçamento de passos). Aqui a LBM
+    também não aprende nada de dados: a energia vem só das cláusulas.
+
+    > **[A PREENCHER]** LTN (João Pedro: treino e extração), MaxSAT (Kauã).
+    > A limitação da base e do benchmark está no fim da seção 2.0.
 
 ---
 
