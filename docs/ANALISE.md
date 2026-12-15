@@ -279,9 +279,46 @@ semente** e comparados par a par.
 
 10. **O LBM gerou soluções a partir do vazio? O que isso ilustra?** — por Antony Wesley Pimentel Oliveira
 
-    > **[A PREENCHER]** Mostrar alguns Sudokus gerados a partir do
-    > tabuleiro vazio com sementes diferentes (`print_board` de
-    > `sudoku/benchmark.py`).
+    Sim. Rodamos `generate(n_samples=100, seed=0)` de `sudoku/lbm_solver.py`
+    (sementes 0 a 99) a partir do tabuleiro vazio. Sem pistas, a KB tem só
+    R1–R4 (448 cláusulas), e o simulated annealing amostra de
+    p(x) ∝ exp(−E(x)) começando de um estado aleatório (cada um dos 64 bits
+    sorteado com probabilidade 0,5). As 100 amostras terminaram com energia 0,
+    ou seja, são Sudokus válidos; 78 delas são distintas, e todas estão entre
+    as 288 grades 4×4 possíveis (conferido com `all_solutions` de
+    `sudoku/benchmark.py`). Cada amostra levou em média 0,06 s (cerca de
+    2.900 passos de SA). Quatro exemplos (sementes 0 a 3, gerados com
+    `python -m sudoku.lbm_solver --gerar 4`):
+
+    ```
+    semente 0      semente 1      semente 2      semente 3
+     4 3 | 1 2      3 4 | 1 2      4 3 | 2 1      4 3 | 1 2
+     2 1 | 3 4      2 1 | 4 3      1 2 | 3 4      2 1 | 3 4
+    -----+-----    -----+-----    -----+-----    -----+-----
+     3 4 | 2 1      4 3 | 2 1      2 1 | 4 3      3 2 | 4 1
+     1 2 | 4 3      1 2 | 3 4      3 4 | 1 2      1 4 | 2 3
+    ```
+
+    Isso ilustra que a LBM é um modelo generativo: a energia não descreve
+    uma solução, e sim uma distribuição sobre todas as configurações, com a
+    massa concentrada nas que satisfazem a KB. Resolver um tabuleiro e gerar
+    um Sudoku são a mesma operação (amostrar); a diferença é que, ao
+    resolver, as pistas ficam fixas como evidência e amostramos
+    p(x_livres | pistas), e ao gerar nada é fixado e amostramos p(x). A
+    variedade também parece próxima de uniforme: se as 100 amostras fossem
+    sorteadas de modo uniforme entre as 288 soluções, esperaríamos cerca de
+    85 distintas, e obtivemos 78; o valor da casa (1,1) saiu 22, 26, 29 e
+    23 vezes para 1, 2, 3 e 4. Como todas as soluções têm energia 0, a
+    distribuição não tem motivo para preferir uma delas.
+
+    Para comparar, rodamos o LTN do tabuleiro vazio com 10 sementes. Ele
+    também chegou a grades diferentes (10 distintas, das quais 6 válidas; as
+    outras 4 pararam no limite de 1500 iterações com violações), em média
+    4,9 s por semente. Mas a variedade vem de outro lugar: só do ruído
+    inicial dos logits, que quebra a simetria do gradiente. O LTN maximiza um
+    grau de satisfação e para no primeiro ótimo que encontra; não há uma
+    distribuição definida da qual ele amostre. Por isso faz sentido chamar a
+    LBM, e não o LTN, de generativa.
 
 11. **Limitações de cada abordagem.** — cada responsável escreve sobre a sua parte
 
