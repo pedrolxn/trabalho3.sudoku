@@ -22,10 +22,6 @@
 | Experimentos, métricas, tabelas e README | Nelson Junior Rocha dos Santos | `sudoku/experiments.py`, `README.md` |
 | Organização e revisão deste documento | José Henrique da Cruz Costa | `docs/ANALISE.md` |
 
-> **Como preencher:** cada pessoa substitui os blocos marcados com
-> **[A PREENCHER]** da sua seção e apaga a marcação. O autor de cada seção
-> está indicado no título. Total exigido: pelo menos 1200 palavras.
-
 ---
 
 ## 1. Contexto e abordagens — por José Henrique da Cruz Costa
@@ -507,6 +503,24 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
     inicialização. Por isso o LTN pode parar num mínimo local, e é nesse caso
     que o MaxSAT entra.
 
+    **LTN (parte do treino e da extração — João Pedro):** o laço de treino só
+    sabe que chegou a uma solução porque, a cada 10 iterações, o tabuleiro
+    extraído é conferido de forma discreta contra a KB; o grau de satisfação
+    sozinho não basta (no caso 3 da seção 4, SatAgg de 0,88 ainda
+    correspondia a 12 cláusulas violadas). Quando não há solução, ou quando o
+    gradiente fica preso entre várias soluções simétricas, o LTN não tem como
+    perceber: continua até o limite de 1500 iterações. Foi o que aconteceu
+    nos tabuleiros sem solução (cerca de 9 s por execução, contra 1,3 s do
+    LBM) e em 4 das 10 sementes do tabuleiro vazio. A extração por argmax
+    também esconde a incerteza: ela sempre escolhe um número por casa, mesmo
+    quando os graus de verdade estão quase empatados. Por fim, os parâmetros
+    (taxa de aprendizado 0,05 e ruído inicial 0,01) foram ajustados no próprio
+    benchmark: com ruído inicial de 0,1 ou mais, o treino cai em mínimos
+    locais, então eles podem não ser os melhores para outros tabuleiros.
+
+    A limitação da base e do benchmark está no fim da seção 2.0.
+
+
     **LBM (Antony):** o resultado depende de parâmetros que não vêm da
     lógica: λ, a temperatura inicial e final, o número de passos e de
     rodadas. Só a razão τ/λ importa: com a temperatura do template
@@ -532,23 +546,6 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
 
     **MaxSAT (Kauã):** o laço é inspirado em MaxSAT e não resolve exatamente um problema de otimização MaxSAT. 
     As regras R1–R4 permanecem obrigatórias e somente as pistas R5 podem ser relaxadas. A escolha depende das cláusulas violadas na proposta do solver e da heurística utilizada. Uma pista correta pode ser relaxada quando o solver não converge, e não há garantia de minimizar o número de pistas removidas. O processo também pode terminar sem solução ao atingir o limite de reparos ou quando não há pistas candidatas. Por isso, distinguimos `solved` (validade na KB ativa) de `original_solved` (validade na KB original). Uma falha do solver não prova que o tabuleiro seja impossível.
-
-    **LTN (parte do treino e da extração — João Pedro):** o laço de treino só
-    sabe que chegou a uma solução porque, a cada 10 iterações, o tabuleiro
-    extraído é conferido de forma discreta contra a KB; o grau de satisfação
-    sozinho não basta (no caso 3 da seção 4, SatAgg de 0,88 ainda
-    correspondia a 12 cláusulas violadas). Quando não há solução, ou quando o
-    gradiente fica preso entre várias soluções simétricas, o LTN não tem como
-    perceber: continua até o limite de 1500 iterações. Foi o que aconteceu
-    nos tabuleiros sem solução (cerca de 9 s por execução, contra 1,3 s do
-    LBM) e em 4 das 10 sementes do tabuleiro vazio. A extração por argmax
-    também esconde a incerteza: ela sempre escolhe um número por casa, mesmo
-    quando os graus de verdade estão quase empatados. Por fim, os parâmetros
-    (taxa de aprendizado 0,05 e ruído inicial 0,01) foram ajustados no próprio
-    benchmark: com ruído inicial de 0,1 ou mais, o treino cai em mínimos
-    locais, então eles podem não ser os melhores para outros tabuleiros.
-
-    A limitação da base e do benchmark está no fim da seção 2.0.
 
 ---
 
@@ -669,7 +666,6 @@ O LTN atingiu o limite de 1500 iterações nas duas primeiras chamadas. O MaxSAT
 - LTNtorch: https://github.com/logictensornetworks/LTNtorch
 - Claude (Anthropic), assistente de IA usado no apoio à implementação e à
   redação.
-
 - ChatGPT (OpenAI), assistente de IA utilizado no apoio à implementação, aos testes e à redação da parte MaxSAT.
 - Documentação oficial do PyTorch, NumPy e Pandas (protocolo experimental e agregação de métricas em `sudoku/experiments.py`).
 - Gemini (Google), assistente de IA utilizado no apoio à implementação de `sudoku/experiments.py`, execução experimental e documentação (`README.md` e seções 2.1–2.3).
