@@ -208,11 +208,16 @@ treino por gradiente procura.
 
 | Heurística | Nº médio de reparos | Tempo médio (s) |
 |---|---|---|
-| degree | | |
-| random | | |
-| greedy | | |
+| degree | 0,00 | 0,817 |
+| random | 0,00 | 0,791 |
+| greedy | 0,00 | 0,781 |
 
-> **[A PREENCHER — Kauã]** Um parágrafo comentando a tabela.
+No benchmark, executamos cada heurística nos 30 tabuleiros com LTN e LBM, usando os parâmetros padrão e semente 0 (60 execuções por heurística). 
+As 180 execuções terminaram com zero violações e sem relaxar pistas.
+Os tempos incluem o solver e a verificação simbólica, sem descartar uma chamada de aquecimento.
+Como não houve reparos, a tabela não permite comparar o custo das heurísticas quando elas são acionadas.
+Nos seis exemplos do professor, foram realizadas outras 36 execuções: 24 preservaram todas as pistas e 12 exigiram reparo, todas terminando com zero violações na KB ativa. 
+Degree realizou 7 reparos, random e greedy realizaram 6 cada.
 
 ---
 
@@ -412,11 +417,18 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
 
 8. **Qual heurística do MaxSAT teve melhor desempenho? Por quê?** — por Kauã de Souza Viana
 
-   > **[A PREENCHER]**
+   Random e greedy empataram em número de reparos nos exemplos do professor (6 cada, contra 7 de degree). 
+   Todas chegaram a uma grade válida na KB ativa. 
+   Degree prioriza as casas presentes em mais cláusulas violadas; random sorteia casas envolvidas nas violações; greedy avalia o número de violações após zerar temporariamente cada candidata. 
+   O laço restringe os resets às pistas ainda ativas.  
+   A contagem de greedy é uma estimativa local, não uma prova de que a pista escolhida é a melhor após nova execução do solver. 
+   O empate observado não demonstra superioridade geral nem permite concluir qual heurística é mais rápida durante o reparo.
 
 9. **Qual dos dois métodos se beneficia mais do MaxSAT?** — por Kauã de Souza Viana
 
-   > **[A PREENCHER]**
+   Nos 30 tabuleiros do benchmark, nenhum dos dois métodos precisou de reparo. Nos dois exemplos impossíveis, ambos passaram de uma resposta inválida para uma grade válida na KB relaxada em todas as três heurísticas. 
+   O LTN precisou de 13 reparos no total, contra 6 do LBM, indicando maior necessidade de intervenção do MaxSAT nesses casos. 
+   O ganho em taxa de resolução da KB relaxada foi igual para ambos. O LBM precisou de menos relaxamentos, mas isso não demonstra que o LTN se beneficie mais em qualquer conjunto de tabuleiros.
 
 10. **O LBM gerou soluções a partir do vazio? O que isso ilustra?** — por Antony Wesley Pimentel Oliveira
 
@@ -499,7 +511,10 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
     tabuleiros sem solução ele só esgota o orçamento de passos). Aqui a LBM
     também não aprende nada de dados: a energia vem só das cláusulas.
 
-    > **[A PREENCHER]** LTN (João Pedro: treino e extração), MaxSAT (Kauã).
+    **MaxSAT (Kauã):** o laço é inspirado em MaxSAT e não resolve exatamente um problema de otimização MaxSAT. 
+    As regras R1–R4 permanecem obrigatórias e somente as pistas R5 podem ser relaxadas. A escolha depende das cláusulas violadas na proposta do solver e da heurística utilizada. Uma pista correta pode ser relaxada quando o solver não converge, e não há garantia de minimizar o número de pistas removidas. O processo também pode terminar sem solução ao atingir o limite de reparos ou quando não há pistas candidatas. Por isso, distinguimos `solved` (validade na KB ativa) de `original_solved` (validade na KB original). Uma falha do solver não prova que o tabuleiro seja impossível.
+
+    > **[A PREENCHER]** LTN (João Pedro: treino e extração).
     > A limitação da base e do benchmark está no fim da seção 2.0.
 
 ---
@@ -512,17 +527,91 @@ iteração); solução final e número total de reparos.
 
 ### Caso 1 — tabuleiro fácil do benchmark, resolvido pelo LTN
 
-> **[A PREENCHER]**
+Primeira linha de `benchmark.csv`, semente 0, degree.
+
+```
+Inicial          Final
+1 3 | 0 2        1 3 | 4 2
+0 0 | 0 0        4 2 | 1 3
+----+----        ----+----
+3 0 | 0 4        3 1 | 2 4
+0 4 | 3 1        2 4 | 3 1
+```
+
+| Iteração LTN | SatAgg | Violações |
+|---|---|---|
+| 10 | 0,751352 | 0 |
+
+| Iteração MaxSAT | Violações | Casas resetadas |
+|---|---|---|
+| 0 | 0 | nenhuma |
+
+O LTN encontrou uma grade válida já no primeiro registro do trace. O MaxSAT verificou a KB e encerrou sem relaxar pistas. Total: 0 reparos.
 
 ### Caso 2 — tabuleiro difícil do benchmark, resolvido pelo LBM
 
-> **[A PREENCHER]**
+Linha 21 de `benchmark.csv` (índice 20), semente 0, degree.
 
-### Caso 3 — tabuleiro impossível do professor (`sample_boards.csv`, linha 2), com MaxSAT
+```
+Inicial          Final
+0 0 | 0 0        4 1 | 3 2
+0 0 | 4 0        2 3 | 4 1
+----+----        ----+----
+0 4 | 0 3        1 4 | 2 3
+0 2 | 0 0        3 2 | 1 4
+```
 
-> **[A PREENCHER]** Como esse tabuleiro não tem solução, nenhum método o
-> resolve sem relaxar pistas: o trace deve mostrar quais pistas o MaxSAT
-> resetou até chegar a uma solução válida.
+| Passo LBM | Energia | Violações |
+|---|---|---|
+| 0 | 310 | 31 |
+| 200 | 120 | 12 |
+| 400 | 80 | 8 |
+| 600 | 80 | 8 |
+| 800 | 140 | 14 |
+| 1000 | 120 | 12 |
+| 1134 | 0 | 0 |
+
+| Iteração MaxSAT | Violações | Casas resetadas |
+|---|---|---|
+| 0 | 0 | nenhuma |
+
+A energia não diminui monotonicamente durante o simulated annealing, mas chegou a zero no passo 1134. Total: 0 reparos.
+
+### Caso 3 — tabuleiro impossível do professor (`sample_boards.csv`, índice 2, terceira linha), com MaxSAT
+
+LTN, semente 0, degree. A enumeração independente das 288 grades válidas confirmou que nenhuma satisfaz todas as pistas.
+
+```
+Inicial          Final
+0 0 | 0 1        1 2 | 4 3
+3 0 | 0 0        3 4 | 1 2
+----+----        ----+----
+0 2 | 0 0        4 3 | 2 1
+0 0 | 3 0        2 1 | 3 4
+```
+
+Trace resumido do LTN (registros selecionados):
+
+| Iteração MaxSAT | Iteração LTN | SatAgg | Violações |
+|---|---|---|---|
+| 0 | 10 | 0,750007 | 31 |
+| 0 | 160 | 0,879019 | 12 |
+| 0 | 1500 | 0,883350 | 12 |
+| 1 | 10 | 0,749918 | 21 |
+| 1 | 160 | 0,909980 | 6 |
+| 1 | 1500 | 0,916590 | 6 |
+| 2 | 10 | 0,749824 | 12 |
+| 2 | 40 | 0,758473 | 24 |
+| 2 | 80 | 0,782372 | 6 |
+| 2 | 100 | 0,847617 | 0 |
+
+| Iteração MaxSAT | Violações na KB ativa | Casas resetadas |
+|---|---|---|
+| 0 | 12 | (1,4) |
+| 1 | 6 | (3,2) |
+| 2 | 0 | nenhuma |
+
+O LTN atingiu o limite de 1500 iterações nas duas primeiras chamadas. O MaxSAT relaxou primeiro a pista (1,4), de valor 1, e depois a pista (3,2), de valor 2. Na terceira chamada, o LTN encontrou uma grade válida após 100 iterações. As duas pistas restantes foram preservadas. Total: 2 reparos, zero violações na KB ativa e duas pistas originais contrariadas (`original_solved=False`). Isso mostra que a verificação discreta é necessária: a satisfação fuzzy não é, por si só, uma garantia de validade.
 
 ---
 
@@ -547,6 +636,8 @@ iteração); solução final e número total de reparos.
 - LTNtorch: https://github.com/logictensornetworks/LTNtorch
 - Claude (Anthropic), assistente de IA usado no apoio à implementação e à
   redação.
+
+- ChatGPT (OpenAI), assistente de IA utilizado no apoio à implementação, aos testes e à redação da parte MaxSAT.
 
 > **[A PREENCHER — todos]** Acrescentar o que cada um consultar (artigos,
 > sites, LLMs, Stack Overflow etc.).
