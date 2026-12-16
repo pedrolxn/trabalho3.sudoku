@@ -94,12 +94,12 @@ violação dessas restrições conta em dobro na energia, e na heurística
 *degree* do MaxSAT elas pesam duas vezes na contagem.
 
 **Tabuleiros de exemplo do professor.** O SAT solver mostrou que, dos 6
-tabuleiros de `data/sample_boards.csv`, três têm solução única (linhas 0,
-1 e 3), dois **não têm solução** (linhas 2 e 4, rotuladas *medium* e
-*hard*) e um tem **duas soluções** (linha 5). Por isso eles não entram no
-benchmark: um tabuleiro impossível derrubaria a taxa de acerto do LTN e do
-LBM sem dizer nada sobre eles, e um tabuleiro com duas respostas tornaria
-ambígua a pergunta "LTN e LBM chegaram à mesma solução?". Os tabuleiros
+tabuleiros de `data/sample_boards.csv`, três têm solução única (1ª, 2ª e
+4ª linhas do arquivo), dois **não têm solução** (3ª e 5ª linhas, rotuladas
+*medium* e *hard*) e um tem **duas soluções** (6ª linha). Por isso eles não 
+entram no benchmark: um tabuleiro impossível derrubaria a taxa de acerto do 
+LTN e do LBM sem dizer nada sobre eles, e um tabuleiro com duas respostas 
+tornaria ambígua a pergunta "LTN e LBM chegaram à mesma solução?". Os tabuleiros
 impossíveis são usados nos traces do MaxSAT (seção 4), que é justamente o
 mecanismo pensado para relaxar pistas inconsistentes.
 
@@ -201,7 +201,7 @@ treino por gradiente procura.
 
 Nos 30 tabuleiros consistentes do benchmark (`data/benchmark.csv`, semente 0, gerados com `python -m sudoku.experiments`), todos os quatro métodos atingiram **100% de taxa de solução (10/10 em cada nível)** com **0,0 violações residuais**. À medida que o número de pistas diminui de 8 (fácil) para 6 (médio) e 4 (difícil), o custo computacional cresce de forma distinta entre os dois mecanismos base. No **LTN**, o crescimento é gradual e previsível: a média de iterações de gradiente avança de **26,0** (`0,201 s`) nos fáceis para **48,0** (`0,373 s`) nos médios e **59,0** (`0,451 s`) nos difíceis, já que mais células livres precisam convergir simultaneamente antes que o `argmax` satisfaça todas as cláusulas. O **LBM** mantém tempos médios menores em todas as dificuldades (`0,019 s`, `0,040 s` e `0,247 s`) graças à avaliação incremental de energia por flip, mas o número médio de passos de *simulated annealing* cresce de maneira não linear — de **349,0 passos** nos fáceis para **1.250,7** nos médios e **7.910,8** nos difíceis (~22,7 vezes mais passos que nos fáceis), refletindo a presença de mínimos locais quando há apenas 4 pistas fixadas e a necessidade ocasional de reinícios (*restarts*). Nas combinações **`LTN + MaxSAT(degree)`** e **`LBM + MaxSAT(degree)`**, como os solvers base já convergem sem violações na primeira chamada nos tabuleiros consistentes, o número médio de reparos é **0,0** e o sobrecusto da verificação simbólica da KB é desprezível (poucos milissegundos: ex. `0,451 s` para `0,458 s` no LTN difícil e `0,247 s` para `0,256 s` no LBM difícil). O valor prático do acoplamento com o MaxSAT aparece quando há falhas ou pistas contraditórias — como nos tabuleiros sem solução de `data/sample_boards.csv` (detalhados na seção 2.4 e no Caso 3 da seção 4), em que LTN e LBM puros falham com violações residuais e o MaxSAT relaxa as pistas `R5` conflitantes até produzir uma grade válida na KB ativa.
 
-### 2.4 Heurísticas do MaxSAT — por Kauã de Souza Viana e Nelson Junior Rocha dos Santos
+### 2.4 Heurísticas do MaxSAT — por Kauã de Souza Viana
 
 | Heurística | Nº médio de reparos | Tempo médio (s) |
 |---|---|---|
@@ -220,7 +220,7 @@ Degree realizou 7 reparos, random e greedy realizaram 6 cada.
 
 ## 3. Discussão
 
-### 3.1 Comparação direta LTN × LBM — por Livia Karolina Gomes Do Nascimento, João Pedro do Nascimento Seixas e Antony Wesley Pimentel Oliveira (dados: Nelson Junior Rocha dos Santos)
+### 3.1 Comparação direta LTN × LBM — por Antony Wesley Pimentel Oliveira (dados: `python -m sudoku.compara_ltn_lbm`)
 
 Para cada tabuleiro do benchmark, LTN e LBM foram executados **com a mesma
 semente** e comparados par a par.
@@ -377,7 +377,29 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
 
 6. **Quando LTN foi melhor? Por quê?** — por Livia Karolina Gomes Do Nascimento e João Pedro do Nascimento Seixas
 
-   > **[A PREENCHER]**
+     O LTN foi melhor em três situações (números das seções 2.1–2.3 e 3.1):
+
+   - **Previsibilidade.** O tempo do LTN variou cerca de 10 vezes menos
+     entre sementes (variância média de 0,0017 s², contra 0,0182 s² do
+     LBM), e o esforço cresceu de forma regular com a dificuldade: 26, 48 e
+     59 iterações em média nos tabuleiros fáceis, médios e difíceis. No LBM,
+     os passos de simulated annealing saltaram de 349 para 7.911 (cerca de 23
+     vezes) quando as pistas caíram de 8 para 4.
+   - **Tabuleiros difíceis em que o LBM recomeçou.** O LTN foi mais rápido
+     em 7 dos 30 pares difíceis, justamente quando a primeira rodada do
+     simulated annealing parou num mínimo local e o LBM precisou recomeçar.
+   - **Forma do erro.** Quando falha, o LTN nunca viola R1: o tabuleiro sai
+     do argmax de cada casa, que sempre escolhe exatamente um número. O LBM,
+     por trabalhar com 64 bits independentes, pode deixar uma casa vazia ou
+     com dois números.
+
+   O motivo é o próprio mecanismo. O gradiente atualiza as 64 variáveis ao
+   mesmo tempo, na direção que mais aumenta a satisfação de todas as regras,
+   e a semente só muda um ruído inicial pequeno (desvio 0,01) nos logits; por
+   isso o caminho até a solução é quase sempre o mesmo. Além disso, o LTN
+   mede continuamente o quanto cada regra está satisfeita (R1–R4 no trace),
+   o que mostra o progresso mesmo antes de o tabuleiro ficar correto. Em
+   velocidade, porém, o LBM foi melhor na maior parte do benchmark (pergunta 7).
 
 7. **Quando LBM foi melhor? Por quê?** — por Antony Wesley Pimentel Oliveira
 
@@ -511,12 +533,26 @@ cerca de 8 s e distorceria o tempo do LTN no primeiro tabuleiro.
     **MaxSAT (Kauã):** o laço é inspirado em MaxSAT e não resolve exatamente um problema de otimização MaxSAT. 
     As regras R1–R4 permanecem obrigatórias e somente as pistas R5 podem ser relaxadas. A escolha depende das cláusulas violadas na proposta do solver e da heurística utilizada. Uma pista correta pode ser relaxada quando o solver não converge, e não há garantia de minimizar o número de pistas removidas. O processo também pode terminar sem solução ao atingir o limite de reparos ou quando não há pistas candidatas. Por isso, distinguimos `solved` (validade na KB ativa) de `original_solved` (validade na KB original). Uma falha do solver não prova que o tabuleiro seja impossível.
 
-    > **[A PREENCHER]** LTN (João Pedro: treino e extração).
-    > A limitação da base e do benchmark está no fim da seção 2.0.
+    **LTN (parte do treino e da extração — João Pedro):** o laço de treino só
+    sabe que chegou a uma solução porque, a cada 10 iterações, o tabuleiro
+    extraído é conferido de forma discreta contra a KB; o grau de satisfação
+    sozinho não basta (no caso 3 da seção 4, SatAgg de 0,88 ainda
+    correspondia a 12 cláusulas violadas). Quando não há solução, ou quando o
+    gradiente fica preso entre várias soluções simétricas, o LTN não tem como
+    perceber: continua até o limite de 1500 iterações. Foi o que aconteceu
+    nos tabuleiros sem solução (cerca de 9 s por execução, contra 1,3 s do
+    LBM) e em 4 das 10 sementes do tabuleiro vazio. A extração por argmax
+    também esconde a incerteza: ela sempre escolhe um número por casa, mesmo
+    quando os graus de verdade estão quase empatados. Por fim, os parâmetros
+    (taxa de aprendizado 0,05 e ruído inicial 0,01) foram ajustados no próprio
+    benchmark: com ruído inicial de 0,1 ou mais, o treino cai em mínimos
+    locais, então eles podem não ser os melhores para outros tabuleiros.
+
+    A limitação da base e do benchmark está no fim da seção 2.0.
 
 ---
 
-## 4. Trace de resolução — organização: José Henrique da Cruz Costa (traces do MaxSAT: Kauã de Souza Viana)
+## 4. Trace de resolução — por Kauã de Souza Viana
 
 Cada caso mostra: tabuleiro inicial; trace do LTN ou do LBM (satisfação ou
 energia por iteração); trace do MaxSAT (violações e casas resetadas por
@@ -637,6 +673,3 @@ O LTN atingiu o limite de 1500 iterações nas duas primeiras chamadas. O MaxSAT
 - ChatGPT (OpenAI), assistente de IA utilizado no apoio à implementação, aos testes e à redação da parte MaxSAT.
 - Documentação oficial do PyTorch, NumPy e Pandas (protocolo experimental e agregação de métricas em `sudoku/experiments.py`).
 - Gemini (Google), assistente de IA utilizado no apoio à implementação de `sudoku/experiments.py`, execução experimental e documentação (`README.md` e seções 2.1–2.3).
-
-> **[A PREENCHER — todos]** Acrescentar o que cada um consultar (artigos,
-> sites, LLMs, Stack Overflow etc.).
