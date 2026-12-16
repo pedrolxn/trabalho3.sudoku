@@ -35,7 +35,8 @@ Este projeto implementa e compara **três mecanismos de raciocínio** da Intelig
 ```text
 trabalho3.sudoku/
 ├── README.md                        ← instruções de instalação, reprodução e resultados
-├── requirements.txt                 ← dependências Python (PyTorch, LTNtorch, NumPy, SciPy, Pandas)
+├── requirements.txt               ← dependências Python (PyTorch, LTNtorch, NumPy, SciPy, Pandas)
+├── Relatorio_Trabalho3.pdf          ← relatório final (LaTeX, compilado no Overleaf)
 ├── docs/
 │   ├── ANALISE.md                   ← análise crítica completa, comparações e traces de execução
 │   ├── teoria.md                    ← fundamentação teórica de LTN, LBM e MaxSAT
