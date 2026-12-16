@@ -174,35 +174,32 @@ treino por gradiente procura.
 
 ### 2.1 Tabuleiros fáceis (10) — por Nelson Junior Rocha dos Santos
 
-| Método | Resolvidos | Tempo (s) | Violações residuais |
-|---|---|---|---|
-| LTN | | | |
-| LBM | | | |
-| LTN + MaxSAT(degree) | | | |
-| LBM + MaxSAT(degree) | | | |
+| Método | Resolvidos | Tempo médio (s) | Iterações / Passos | Violações residuais | Nº médio de reparos |
+|---|---|---|---|---|---|
+| LTN | 10/10 (100%) | 0,201 | 26,0 iter. | 0,0 | 0,0 |
+| LBM | 10/10 (100%) | 0,019 | 349,0 passos | 0,0 | 0,0 |
+| LTN + MaxSAT(degree) | 10/10 (100%) | 0,206 | 26,0 iter. | 0,0 | 0,0 |
+| LBM + MaxSAT(degree) | 10/10 (100%) | 0,018 | 349,0 passos | 0,0 | 0,0 |
 
 ### 2.2 Tabuleiros médios (10) — por Nelson Junior Rocha dos Santos
 
-| Método | Resolvidos | Tempo (s) | Violações residuais |
-|---|---|---|---|
-| LTN | | | |
-| LBM | | | |
-| LTN + MaxSAT(degree) | | | |
-| LBM + MaxSAT(degree) | | | |
+| Método | Resolvidos | Tempo médio (s) | Iterações / Passos | Violações residuais | Nº médio de reparos |
+|---|---|---|---|---|---|
+| LTN | 10/10 (100%) | 0,373 | 48,0 iter. | 0,0 | 0,0 |
+| LBM | 10/10 (100%) | 0,040 | 1.250,7 passos | 0,0 | 0,0 |
+| LTN + MaxSAT(degree) | 10/10 (100%) | 0,374 | 48,0 iter. | 0,0 | 0,0 |
+| LBM + MaxSAT(degree) | 10/10 (100%) | 0,045 | 1.250,7 passos | 0,0 | 0,0 |
 
 ### 2.3 Tabuleiros difíceis (10) — por Nelson Junior Rocha dos Santos
 
-| Método | Resolvidos | Tempo (s) | Violações residuais |
-|---|---|---|---|
-| LTN | | | |
-| LBM | | | |
-| LTN + MaxSAT(degree) | | | |
-| LBM + MaxSAT(degree) | | | |
+| Método | Resolvidos | Tempo médio (s) | Iterações / Passos | Violações residuais | Nº médio de reparos |
+|---|---|---|---|---|---|
+| LTN | 10/10 (100%) | 0,451 | 59,0 iter. | 0,0 | 0,0 |
+| LBM | 10/10 (100%) | 0,247 | 7.910,8 passos | 0,0 | 0,0 |
+| LTN + MaxSAT(degree) | 10/10 (100%) | 0,458 | 59,0 iter. | 0,0 | 0,0 |
+| LBM + MaxSAT(degree) | 10/10 (100%) | 0,256 | 7.910,8 passos | 0,0 | 0,0 |
 
-> **[A PREENCHER — Nelson]** Um parágrafo comentando as três tabelas: como
-> a taxa de acerto e o tempo mudam com a dificuldade e o que o MaxSAT
-> acrescenta a cada método. Incluir também as iterações até convergir e o
-> número de reparos, que o enunciado pede como métricas.
+Nos 30 tabuleiros consistentes do benchmark (`data/benchmark.csv`, semente 0, gerados com `python -m sudoku.experiments`), todos os quatro métodos atingiram **100% de taxa de solução (10/10 em cada nível)** com **0,0 violações residuais**. À medida que o número de pistas diminui de 8 (fácil) para 6 (médio) e 4 (difícil), o custo computacional cresce de forma distinta entre os dois mecanismos base. No **LTN**, o crescimento é gradual e previsível: a média de iterações de gradiente avança de **26,0** (`0,201 s`) nos fáceis para **48,0** (`0,373 s`) nos médios e **59,0** (`0,451 s`) nos difíceis, já que mais células livres precisam convergir simultaneamente antes que o `argmax` satisfaça todas as cláusulas. O **LBM** mantém tempos médios menores em todas as dificuldades (`0,019 s`, `0,040 s` e `0,247 s`) graças à avaliação incremental de energia por flip, mas o número médio de passos de *simulated annealing* cresce de maneira não linear — de **349,0 passos** nos fáceis para **1.250,7** nos médios e **7.910,8** nos difíceis (~22,7 vezes mais passos que nos fáceis), refletindo a presença de mínimos locais quando há apenas 4 pistas fixadas e a necessidade ocasional de reinícios (*restarts*). Nas combinações **`LTN + MaxSAT(degree)`** e **`LBM + MaxSAT(degree)`**, como os solvers base já convergem sem violações na primeira chamada nos tabuleiros consistentes, o número médio de reparos é **0,0** e o sobrecusto da verificação simbólica da KB é desprezível (poucos milissegundos: ex. `0,451 s` para `0,458 s` no LTN difícil e `0,247 s` para `0,256 s` no LBM difícil). O valor prático do acoplamento com o MaxSAT aparece quando há falhas ou pistas contraditórias — como nos tabuleiros sem solução de `data/sample_boards.csv` (detalhados na seção 2.4 e no Caso 3 da seção 4), em que LTN e LBM puros falham com violações residuais e o MaxSAT relaxa as pistas `R5` conflitantes até produzir uma grade válida na KB ativa.
 
 ### 2.4 Heurísticas do MaxSAT — por Kauã de Souza Viana e Nelson Junior Rocha dos Santos
 
@@ -638,6 +635,8 @@ O LTN atingiu o limite de 1500 iterações nas duas primeiras chamadas. O MaxSAT
   redação.
 
 - ChatGPT (OpenAI), assistente de IA utilizado no apoio à implementação, aos testes e à redação da parte MaxSAT.
+- Documentação oficial do PyTorch, NumPy e Pandas (protocolo experimental e agregação de métricas em `sudoku/experiments.py`).
+- Gemini (Google), assistente de IA utilizado no apoio à implementação de `sudoku/experiments.py`, execução experimental e documentação (`README.md` e seções 2.1–2.3).
 
 > **[A PREENCHER — todos]** Acrescentar o que cada um consultar (artigos,
 > sites, LLMs, Stack Overflow etc.).
