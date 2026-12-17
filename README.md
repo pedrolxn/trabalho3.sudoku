@@ -49,12 +49,17 @@ trabalho3.sudoku/
 │   ├── lbm_solver.py                ← solucionador LBM (energia + Simulated Annealing + modo generativo)
 │   ├── maxsat_repair.py             ← laço de reparo MaxSAT com heurísticas degree, random e greedy
 │   ├── compara_ltn_lbm.py           ← script de comparação par a par LTN × LBM nas mesmas sementes
-│   └── experiments.py               ← protocolo experimental unificado e geração de tabelas resumo
+│   ├── experiments.py               ← protocolo experimental unificado e geração de tabelas resumo
+│   └── estrategias.py               ← bônus: propagação unitária, MaxSAT exato e híbrido
+├── sudoku_9x9/                      ← bônus: KB, LTN, LBM, MaxSAT e experimentos para Sudoku 9×9
 └── data/
     ├── benchmark.csv                ← benchmark oficial: 30 tabuleiros (10 easy, 10 medium, 10 hard)
     ├── sample_boards.csv            ← 6 tabuleiros de exemplo do template (inclui casos sem solução)
     ├── compara_ltn_lbm.csv          ← resultados brutos da comparação par a par (90 pares + casos extras)
-    └── results.csv                  ← resultados do protocolo experimental por instância e método
+    ├── results.csv                  ← resultados do protocolo experimental por instância e método
+    ├── benchmark_9x9.csv            ← bônus: 7 tabuleiros 9×9
+    ├── resultados_9x9.csv           ← bônus: resultados do 9×9
+    └── resultados_estrategias.csv   ← bônus: resultados das estratégias de raciocínio
 ```
 
 ---
@@ -128,6 +133,22 @@ python -m sudoku.experiments \
     --timeout 120 \
     --seed 0
 ```
+### 6. Bônus: Sudoku 9×9 e estratégias de raciocínio
+
+```bash
+python -m sudoku_9x9.kb              # autoteste da KB 9×9 (11.988 cláusulas)
+python -m sudoku_9x9.experimentos    # LTN, LBM e MaxSAT em 7 tabuleiros 9×9 (~8 min)
+python -m sudoku.estrategias         # propagação, MaxSAT exato e híbrido (~5 min)
+```
+
+| Tabuleiros 9×9 | LTN | LBM | Propagação unitária |
+|---|---|---|---|
+| Fáceis (60 pistas) | 6/6 | 6/6 | resolve |
+| Médios (45 pistas) | 6/6 | 6/6 | resolve |
+| Difíceis (35 pistas) | 0/6 | 2/6 | resolve |
+| Sem solução | 0/3 | 0/3 | prova a contradição |
+
+Análise completa nas seções 5 e 6 do `docs/ANALISE.md`.
 
 Para executar apenas os solvers base (`ltn` e `lbm`) ou comparar explicitamente as três heurísticas do MaxSAT (`degree`, `random`, `greedy`):
 ```bash
@@ -145,7 +166,6 @@ python -m sudoku.experiments \
     --methods ltn+maxsat:degree ltn+maxsat:random ltn+maxsat:greedy \
               lbm+maxsat:degree lbm+maxsat:random lbm+maxsat:greedy
 ```
-
 ---
 
 ## Resultados Obtidos
