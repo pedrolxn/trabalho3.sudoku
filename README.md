@@ -133,6 +133,23 @@ python -m sudoku.experiments \
     --timeout 120 \
     --seed 0
 ```
+Para executar apenas os solvers base (`ltn` e `lbm`) ou comparar explicitamente as três heurísticas do MaxSAT (`degree`, `random`, `greedy`):
+```bash
+# Apenas LTN e LBM no benchmark de 30 tabuleiros
+python -m sudoku.experiments \
+    --benchmark data/benchmark.csv \
+    --out data/results.csv \
+    --methods ltn lbm \
+    --seed 0
+
+# Comparação das 3 heurísticas do MaxSAT
+python -m sudoku.experiments \
+    --benchmark data/sample_boards.csv \
+    --out data/results_heuristics.csv \
+    --methods ltn+maxsat:degree ltn+maxsat:random ltn+maxsat:greedy \
+              lbm+maxsat:degree lbm+maxsat:random lbm+maxsat:greedy
+```
+
 ### 6. Bônus: Sudoku 9×9 e estratégias de raciocínio
 
 ```bash
@@ -150,23 +167,8 @@ python -m sudoku.estrategias         # propagação, MaxSAT exato e híbrido (~5
 
 Análise completa nas seções 5 e 6 do `docs/ANALISE.md`.
 
-Para executar apenas os solvers base (`ltn` e `lbm`) ou comparar explicitamente as três heurísticas do MaxSAT (`degree`, `random`, `greedy`):
-```bash
-# Apenas LTN e LBM no benchmark de 30 tabuleiros
-python -m sudoku.experiments \
-    --benchmark data/benchmark.csv \
-    --out data/results.csv \
-    --methods ltn lbm \
-    --seed 0
-
-# Comparação das 3 heurísticas do MaxSAT
-python -m sudoku.experiments \
-    --benchmark data/sample_boards.csv \
-    --out data/results_heuristics.csv \
-    --methods ltn+maxsat:degree ltn+maxsat:random ltn+maxsat:greedy \
-              lbm+maxsat:degree lbm+maxsat:random lbm+maxsat:greedy
-```
 ---
+
 
 ## Resultados Obtidos
 
