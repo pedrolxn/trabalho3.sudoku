@@ -20,6 +20,7 @@
 | LBM: energia, simulated annealing e geração | Antony Wesley Pimentel Oliveira | `sudoku/lbm_solver.py` |
 | MaxSAT: laço de reparo e 3 heurísticas | Kauã de Souza Viana | `sudoku/maxsat_repair.py` |
 | Experimentos, métricas, tabelas e README | Nelson Junior Rocha dos Santos | `sudoku/experiments.py`, `README.md` |
+| Bônus: Sudoku 9×9 e estratégias de raciocínio | José Henrique da Cruz Costa | `sudoku_9x9/`, `sudoku/estrategias.py` |
 | Organização e revisão deste documento | José Henrique da Cruz Costa | `docs/ANALISE.md` |
 
 ---
@@ -644,8 +645,158 @@ Trace resumido do LTN (registros selecionados):
 O LTN atingiu o limite de 1500 iterações nas duas primeiras chamadas. O MaxSAT relaxou primeiro a pista (1,4), de valor 1, e depois a pista (3,2), de valor 2. Na terceira chamada, o LTN encontrou uma grade válida após 100 iterações. As duas pistas restantes foram preservadas. Total: 2 reparos, zero violações na KB ativa e duas pistas originais contrariadas (`original_solved=False`). Isso mostra que a verificação discreta é necessária: a satisfação fuzzy não é, por si só, uma garantia de validade.
 
 ---
+## 5. Bônus: Sudoku 9×9 — por José Henrique da Cruz Costa
 
-## 5. Referências consultadas
+**O que foi feito.** A pasta `sudoku_9x9/` estende as três abordagens para o
+Sudoku 9×9, sem alterar o código do 4×4. A KB usa a mesma codificação: 729
+variáveis x[r,c,k] e regras R1–R4 do tipo "exatamente um" em 81 grupos de 9
+variáveis. Cada grupo vira 1 cláusula "pelo menos um" e C(9,2) = 36 cláusulas
+"no máximo um", então cada regra tem 81 × 37 = 2.997 cláusulas e R1–R4 somam
+**11.988** (contra 448 no 4×4), mais uma unitária por pista (R5).
+
+- **LTN:** usa as mesmas funções `compute_R1`–`compute_R4` e os mesmos
+  operadores do 4×4 (importados de `sudoku/ltn_solver.py`), com os mesmos
+  parâmetros (Adam com taxa 0,05, λ = 10, até 1500 iterações). Só mudam os
+  domínios das variáveis (0..8) e a reorganização do tensor em blocos 3×3.
+- **LBM:** mesma energia E(x) = λ Σ φᵢ(x), com pistas fixas, um bit invertido
+  por passo e τ de 10 a 0,5. Muda só a forma de calcular a energia: como R1–R4
+  são grupos "exatamente um", um grupo com s bits ligados viola [s = 0] +
+  s(s−1)/2 cláusulas, que é exatamente a soma dos φᵢ das 37 cláusulas do
+  grupo. Cada passo olha só os 4 grupos do bit invertido. Usamos 300.000
+  passos por rodada (contra 20.000 no 4×4).
+- **MaxSAT:** o mesmo laço, com as três heurísticas importadas do 4×4.
+
+**Validação.** O autoteste (`python -m sudoku_9x9.kb`) confere as contagens e
+usa o SAT solver para verificar um tabuleiro com solução única e outro sem
+solução. Conferimos também a KB contra as implementações 9×9 de outras cinco
+equipes da turma: nos nossos 7 tabuleiros, as cláusulas geradas são
+**idênticas, uma a uma**. A energia por contagem da LBM foi comparada com a
+contagem cláusula por cláusula em estados aleatórios, com o mesmo valor em
+todos. As 26 soluções encontradas por LTN e LBM são exatamente a solução
+única dada pelo SAT solver.
+
+**Protocolo** (`python -m sudoku_9x9.experimentos`, cerca de 8 minutos). Sete
+tabuleiros, cada um a partir de uma grade diferente (semente 2026): 2 fáceis
+(60 pistas), 2 médios (45) e 2 difíceis (35), todos com solução única
+conferida pelo SAT solver, e 1 sem solução (45 pistas, com um número repetido
+numa linha). LTN e LBM rodaram com as sementes 0, 1 e 2. Os dados estão em
+`data/benchmark_9x9.csv` e `data/resultados_9x9.csv`.
+
+| Tabuleiros | LTN resolve | LTN: tempo / iterações | LBM resolve | LBM: tempo / passos |
+|---|---|---|---|---|
+| Fáceis (60 pistas) | 6/6 | 0,90 s / 70 | 6/6 | 0,11 s / 9.843 |
+| Médios (45 pistas) | 6/6 | 1,58 s / 155 | 6/6 | 0,10 s / 96.814 |
+| Difíceis (35 pistas) | 0/6 | 15,2 s / 1500 (limite) | 2/6 | 0,71 s |
+| Sem solução | 0/3 | 15,5 s | 0/3 | 0,87 s |
+
+**Resultados.** Nos fáceis e médios, os dois métodos resolveram todas as
+execuções e chegaram sempre à mesma solução, como no 4×4. A diferença aparece
+nos difíceis: o LTN atingiu o limite de 1500 iterações em todas as execuções,
+e a LBM resolveu 2 de 6, deixando 4 violações em média nas demais. O padrão de
+erro se repete: nas falhas, o LTN nunca violou R1 (R2 = 40, R3 = 30, R4 = 42
+violações somadas), porque o argmax escolhe um número por casa; a LBM violou
+menos cláusulas no total (R1 = 4, R2 = 16, R3 = 12, R4 = 10), mas às vezes
+viola R1, porque os bits são independentes.
+
+**MaxSAT.** No tabuleiro sem solução, a LBM chegou a uma grade válida na KB
+relaxada com as três heurísticas: 1 reparo com *degree*, 2 com *random* e 1
+com *greedy*. O LTN chegou com *degree* e *greedy* (4 reparos cada), mas não
+com *random*, que esgotou os 10 reparos. Nos difíceis, o MaxSAT com LBM
+"resolveu" um deles depois de 3 reparos, mas a grade não respeita as pistas
+originais: o tabuleiro tinha solução, e o laço relaxou pistas **corretas**
+porque o solver falhou. Isso mostra uma limitação do laço: ele não distingue
+um tabuleiro inconsistente de um solver que não convergiu.
+
+**Geração.** No 4×4, a LBM gerou 100 Sudokus válidos em 100 amostras a partir
+do vazio. No 9×9, não gerou nenhum em 5 amostras (8 a 12 violações). Com 729
+bits, o simulated annealing para em mínimos locais: trocar o número de uma
+casa exige desligar um bit e ligar outro, passando por um estado com mais
+violações.
+
+**Conclusão.** A codificação lógica escala sem mudanças, de 448 para 11.988
+cláusulas, e os três mecanismos funcionam com o mesmo código. Mas a
+dificuldade não escala junto: o que no 4×4 era resolvido sempre, no 9×9 só é
+resolvido com muitas pistas. A seção 6 mostra que a dedução simbólica resolve
+esses mesmos tabuleiros difíceis sem nenhuma busca.
+
+---
+
+## 6. Bônus: estratégias de raciocínio — por José Henrique da Cruz Costa
+
+O arquivo `sudoku/estrategias.py` acrescenta três estratégias que trabalham
+direto nas cláusulas de R1–R5, para o 4×4 e o 9×9
+(`python -m sudoku.estrategias`, cerca de 5 minutos; dados em
+`data/resultados_estrategias.csv`).
+
+**1. Propagação unitária (dedução, sem busca).** Se todos os literais de uma
+cláusula, menos um, já são falsos, o último precisa ser verdadeiro. Repetindo
+isso até nada mudar, a KB deduz casas sozinha, e cada dedução guarda a
+cláusula que a justifica. No Sudoku, isso corresponde às estratégias que uma
+pessoa usa: o *naked single* (a casa só tem um número possível, quando a
+cláusula "pelo menos um" de R1 fica com um literal), o *hidden single* (um
+número só cabe numa casa da linha, coluna ou bloco, pela cláusula "pelo menos
+um" de R2, R3 ou R4) e a eliminação (uma cláusula "no máximo um" tira um
+número de uma casa).
+
+| Tabuleiros | Resultado da propagação | Conferência com o SAT solver |
+|---|---|---|
+| 30 do benchmark 4×4 | 30 resolvidos (média de 2,2 *naked* e 7,8 *hidden singles*) | 1 solução cada |
+| Exemplos do professor (3ª e 5ª linhas) | contradição provada (cláusula de R4) | 0 soluções |
+| Exemplo do professor (6ª linha) | indeterminado (12 casas sem decisão) | 2 soluções |
+| 9×9 fáceis, médios e difíceis (6) | 6 resolvidos | 1 solução cada |
+| 9×9 sem solução | contradição provada (cláusula de R2) | 0 soluções |
+| 9×9 com o mínimo de pistas (3, com 24 a 26) | indeterminados (30 a 44 casas sem decisão) | 1 solução cada |
+
+A propagação nunca errou: quando deduz tudo, a grade é a solução do SAT
+solver; quando acha contradição, o tabuleiro de fato não tem solução; e
+quando há mais de uma solução, ela para sem decidir, em vez de escolher uma.
+Dois resultados chamam a atenção. Primeiro, ela resolve sozinha **todo o
+benchmark 4×4** e os 9×9 difíceis em que o LTN falhou em todas as execuções,
+em menos de 0,1 s. Segundo, ela **prova** que os tabuleiros do professor não
+têm solução, coisa que LTN e LBM não conseguem: eles só param no limite de
+iterações. Por outro lado, a propagação é incompleta: nos 9×9 com o mínimo de
+pistas, ela para no meio, mesmo com solução única.
+
+**2. MaxSAT exato (RC2, do PySAT).** R1–R4 são obrigatórias e cada pista é
+uma cláusula relaxável de peso 1; o RC2 acha o menor número de pistas a
+relaxar. Nos três tabuleiros sem solução (dois do professor e o 9×9), o
+mínimo é **1 pista**. Com a LBM, as heurísticas atingiram esse mínimo em 8
+dos 9 casos; a exceção foi a *random* no 9×9, que relaxou 2. Com o LTN, as
+heurísticas relaxaram mais pistas que o necessário: 13 reparos nos dois
+tabuleiros do professor, onde bastariam 6 (seção 2.4). Isso acontece porque
+o LTN às vezes não converge mesmo depois que o tabuleiro já ficou
+consistente, e o laço continua relaxando pistas corretas.
+
+**3. Híbrido: propagação + LTN ou LBM.** A propagação deduz o que for
+possível, as casas deduzidas viram pistas novas, e só o resto vai para o
+solver. Testamos nos três 9×9 com o mínimo de pistas, em que a propagação
+sozinha não basta (sementes 0, 1 e 2):
+
+| Método | Resolvidos |
+|---|---|
+| LTN sozinho | 0/9 |
+| Propagação + LTN | 0/9 |
+| LBM sozinha | 0/9 |
+| Propagação + LBM | 2/9 |
+
+A propagação deduziu de 13 a 27 casas, o que ajudou a LBM em 2 casos, mas não
+foi suficiente para os solvers fecharem a maioria dos tabuleiros.
+
+**Validação com outras equipes.** Rodamos a propagação unitária da equipe 6
+nos mesmos 46 tabuleiros: o status, o número de deduções e as casas não
+decididas foram iguais aos nossos em todos. O oráculo MaxSAT exato da equipe 7
+deu o mesmo mínimo (1 pista) e as mesmas casas relaxadas nos dois tabuleiros
+sem solução do professor.
+
+**O que isso mostra.** As três estratégias usam a mesma KB de formas
+diferentes. O LTN e a LBM **aproximam** a solução (por gradiente e por
+amostragem) e não sabem quando um problema é impossível. A dedução
+simbólica é exata e explicável, mas incompleta. O MaxSAT exato dá a resposta
+ótima, mas exige um solver completo. A combinação, deduzir primeiro e
+aproximar o resto, é a ideia central da IA neuro-simbólica.
+
+---
+## 7. Referências consultadas
 
 - Tran, S., Mota, E., & d'Avila Garcez, A. (2026). *Reasoning in
   Neurosymbolic AI: Logical Boltzmann Machines.*
