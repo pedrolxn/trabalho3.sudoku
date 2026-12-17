@@ -4,4 +4,4 @@ __pycache__/
 out.csv
 *.pdf
 !ENUNCIADO.pdf
-!Relatorio.pdf
+!relatorio.pdf
